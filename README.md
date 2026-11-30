@@ -1,44 +1,61 @@
-# TaskVault — Tugas Pekan 11 (JWT Auth + Keamanan Dasar)
+# TaskVault — Aplikasi CRUD dengan JWT Auth & Keamanan Dasar
 
-Aplikasi web CRUD sederhana (**Manajemen Tugas / TaskVault**) menggunakan:
-- **Backend**: NestJS + TypeORM
-- **Frontend**: React + Vite + TypeScript
+Tugas Perkuliahan **Pekan 11 — JWT Auth + Keamanan Dasar**.  
+Aplikasi web manajemen tugas sederhana (*CRUD Tasks*) yang dilengkapi autentikasi JWT, hashing password `bcrypt`, HTTP security headers (`helmet`), dan rate limiting pada endpoint login.
+
+## Tech Stack
+
+- **Backend**: NestJS, TypeORM, Passport JWT, `bcrypt`, `helmet`, `@nestjs/throttler`, `class-validator`
+- **Frontend**: React, Vite, TypeScript
 - **Database**: PostgreSQL
 
 ---
 
-## Fitur yang Diimplementasikan
+## Struktur Proyek
 
-1. **Registrasi & Login dengan Password Hashing (`bcrypt`)**
-   - Password di-hash menggunakan `bcrypt` (`SALT_ROUNDS = 10`) di `backend/src/auth/auth.service.ts` sebelum disimpan ke tabel `users` di PostgreSQL.
-2. **JWT Authentication (`accessToken`)**
-   - Login berhasil menerbitkan token JWT (`accessToken`).
-   - Frontend menyimpan token dan melampirkannya pada header `Authorization: Bearer <token>` di setiap request ke endpoint privat (`frontend/src/api/client.ts`).
-3. **Proteksi Endpoint Privat (`JwtAuthGuard`)**
-   - Seluruh endpoint `/tasks` dan `/auth/profile` diproteksi oleh `JwtAuthGuard` (`backend/src/auth/jwt-auth.guard.ts` & `backend/src/auth/jwt.strategy.ts`).
-   - Request tanpa token atau dengan token tidak valid otomatis ditolak dengan status **401 Unauthorized**.
-4. **Keamanan Dasar Tambahan (Helmet & Rate Limiting)**
-   - **Security Headers (`helmet`)**: dipasang global di `backend/src/main.ts` (`app.use(helmet())`).
-   - **Rate Limiting (`@nestjs/throttler`)**: dipasang pada endpoint `POST /auth/login` di `backend/src/auth/auth.controller.ts` dengan batas maksimal **5 percobaan per 60 detik** (percobaan ke-6 mengembalikan **429 Too Many Requests**).
-5. **CRUD Resource (`tasks`)**
-   - `GET /tasks` — mengambil semua tugas milik user yang sedang login
-   - `GET /tasks/:id` — mengambil detail 1 tugas
-   - `POST /tasks` — membuat tugas baru
-   - `PATCH /tasks/:id` — mengubah judul, deskripsi, status, atau prioritas tugas
-   - `DELETE /tasks/:id` — menghapus tugas
+```text
+tugas-pekan11-jwt-crud/
+├── docker-compose.yml        # Container PostgreSQL 16
+├── backend/                  # REST API NestJS
+│   └── src/
+│       ├── main.ts           # Helmet, CORS, ValidationPipe
+│       ├── app.module.ts     # TypeORM PostgreSQL & ThrottlerModule
+│       ├── auth/             # Register, Login (bcrypt + JWT), JwtStrategy, JwtAuthGuard
+│       ├── users/            # Entity & Service tabel users
+│       └── tasks/            # CRUD resource tasks (diproteksi JwtAuthGuard)
+├── frontend/                 # UI React + Vite
+│   └── src/
+│       ├── api/client.ts     # Fetch client dengan header Authorization: Bearer <token>
+│       └── components/       # AuthPage (Login/Register) & Dashboard (CRUD Tasks)
+└── docs/
+    └── screenshots/          # Folder penyimpanan gambar bukti screenshot
+```
+
+---
+
+## Daftar Endpoint API
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| `POST` | `/auth/register` | Publik | Registrasi user baru (password di-hash dengan `bcrypt`) |
+| `POST` | `/auth/login` | Publik (Rate Limit 5x/menit) | Login user dan mengembalikan `accessToken` (JWT) |
+| `GET` | `/auth/profile` | Privat (`Bearer Token`) | Mengambil profil user dari token aktif |
+| `GET` | `/tasks` | Privat (`Bearer Token`) | Menampilkan semua tugas milik user yang login |
+| `GET` | `/tasks/:id` | Privat (`Bearer Token`) | Menampilkan detail satu tugas |
+| `POST` | `/tasks` | Privat (`Bearer Token`) | Membuat tugas baru |
+| `PATCH` | `/tasks/:id` | Privat (`Bearer Token`) | Memperbarui data/status tugas |
+| `DELETE` | `/tasks/:id` | Privat (`Bearer Token`) | Menghapus tugas |
 
 ---
 
 ## Cara Menjalankan Aplikasi
 
 ### 1. Jalankan PostgreSQL
-**Opsi A — Menggunakan Docker Compose (Disarankan):**
+Menggunakan Docker Compose:
 ```bash
 docker compose up -d
 ```
-
-**Opsi B — PostgreSQL Lokal:**
-Pastikan PostgreSQL berjalan di port `5432`, lalu buat database bernama `tugas_pekan11_db` dan sesuaikan `backend/.env`.
+*(Jika menggunakan PostgreSQL lokal, buat database `tugas_pekan11_db` lalu sesuaikan kredensial di `backend/.env`.)*
 
 ### 2. Jalankan Backend (NestJS)
 ```bash
@@ -49,7 +66,6 @@ npm run start:dev
 Backend berjalan di `http://localhost:3000`.
 
 ### 3. Jalankan Frontend (React)
-Buka terminal baru:
 ```bash
 cd frontend
 npm install
@@ -59,61 +75,66 @@ Frontend berjalan di `http://localhost:5173`.
 
 ---
 
-## Panduan Mengambil Screenshot Bukti Tugas
+## Bukti Screenshot JWT Auth Berfungsi
 
-### A. Bukti JWT Auth Berfungsi
-1. **Response login yang berisi `accessToken`**:
-   - Buka `http://localhost:5173`, daftar akun baru (tab **Register**), lalu login (tab **Login**).
-   - Buka **DevTools -> Network**, klik request `POST /auth/login`, lalu buka tab **Response** untuk melihat field `accessToken`.
-2. **Header `Authorization: Bearer ...` pada endpoint privat**:
-   - Setelah login, di tab **Network**, klik request `GET /tasks` (atau `POST /tasks`), lalu buka **Headers -> Request Headers** untuk melihat `Authorization: Bearer <token>`.
-3. **Response `401` saat mengakses endpoint privat tanpa token**:
-   - Jalankan perintah berikut di terminal (atau akses `http://localhost:3000/tasks` langsung di browser/Postman tanpa header Authorization):
-   ```bash
-   curl -i http://localhost:3000/tasks
-   ```
-   Akan muncul response `HTTP/1.1 401 Unauthorized`.
+### 1. Response Login yang Berisi `accessToken`
+Endpoint `POST /auth/login` mengembalikan token JWT pada field `accessToken` saat kredensial valid.
 
-### B. Bukti Keamanan Dasar
-1. **Isi tabel `users` dengan password ter-hash (bukan plaintext)**:
-   - Jika pakai Docker:
-   ```bash
-   docker exec -it tugas_pekan11_postgres psql -U postgres -d tugas_pekan11_db -c "SELECT id, name, email, password FROM users;"
-   ```
-   - Jika pakai PostgreSQL lokal:
-   ```bash
-   psql -U postgres -d tugas_pekan11_db -c "SELECT id, name, email, password FROM users;"
-   ```
-   Kolom `password` akan terlihat berawalan `$2b$10$...` (hasil hash bcrypt).
-2. **Bukti Security Header (`helmet`) aktif**:
-   - Di tab **Network** browser (atau `curl -I http://localhost:3000/tasks`), cek **Response Headers**: akan terlihat header keamanan dari Helmet seperti `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy`, dan `Strict-Transport-Security`.
-3. **Bukti Rate Limiting aktif (`429 Too Many Requests`)**:
-   - Lakukan percobaan login 6 kali berturut-turut dalam 1 menit (baik dari form Login di browser maupun dengan `curl`):
-   ```bash
-   for i in {1..6}; do
-     echo "Percobaan $i:"
-     curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/auth/login \
-       -H "Content-Type: application/json" \
-       -d '{"email":"test@example.com","password":"salah"}'
-   done
-   ```
-   Percobaan ke-1 sampai ke-5 mengembalikan `401`, dan percobaan ke-6 mengembalikan **`429`**.
+![Response Login accessToken](docs/screenshots/01-login-access-token.png)
+
+### 2. Header `Authorization: Bearer ...` pada Request ke Endpoint Privat
+Saat mengakses endpoint privat (`/tasks`), frontend melampirkan header `Authorization: Bearer <token>` yang terlihat pada tab **Network -> Request Headers** di browser.
+
+![Header Authorization Bearer](docs/screenshots/02-authorization-bearer-header.png)
+
+### 3. Response `401 Unauthorized` Saat Mengakses Endpoint Privat Tanpa Token
+Request ke endpoint privat (`GET /tasks`) tanpa menyertakan token atau dengan token tidak valid ditolak oleh `JwtAuthGuard` dengan status `401 Unauthorized`.
+
+![Response 401 Unauthorized](docs/screenshots/03-unauthorized-401.png)
 
 ---
 
-## Ringkasan Penjelasan Teknis (Untuk Laporan Tugas)
+## Bukti Screenshot Keamanan Dasar
 
-### 1. Bagian Kode yang Menangani JWT Auth
-- **Hashing & Verifikasi Password (`backend/src/auth/auth.service.ts`)**: Saat registrasi, `bcrypt.hash()` mengenkripsi password dengan 10 *salt rounds* sebelum disimpan ke PostgreSQL. Saat login, `bcrypt.compare()` mencocokkan password input dengan hash di database. Jika cocok, `JwtService.signAsync()` menerbitkan `accessToken` berisi payload `{ sub, email, name }`.
-- **Validasi Token & Proteksi Route (`backend/src/auth/jwt.strategy.ts`, `backend/src/auth/jwt-auth.guard.ts`, `backend/src/tasks/tasks.controller.ts`)**: `JwtStrategy` mengekstrak token dari header `Authorization: Bearer <token>` dan memverifikasi tanda tangan serta masa berlakunya. `TasksController` diproteksi dengan `@UseGuards(JwtAuthGuard)` sehingga setiap request tanpa token atau dengan token tidak valid otomatis ditolak dengan status `401 Unauthorized`.
-- **Pengiriman Token di Frontend (`frontend/src/api/client.ts`)**: Fungsi `request()` otomatis menyisipkan header `Authorization: Bearer <token>` dari `localStorage` pada setiap pemanggilan endpoint privat.
+### 1. Isi Tabel `users` di PostgreSQL (Password Ter-hash `bcrypt`)
+Password yang tersimpan pada kolom `password` di tabel `users` sudah berupa hash `bcrypt` (berawalan `$2b$10$...`), bukan *plaintext*.
 
-### 2. Bagian Kode yang Menangani Keamanan Dasar
-- **Security Headers (`backend/src/main.ts`)**: Middleware `app.use(helmet())` menambahkan HTTP security headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, dll.) untuk mengurangi risiko klikjacking, MIME sniffing, dan injeksi konten.
-- **Rate Limiting (`backend/src/app.module.ts` & `backend/src/auth/auth.controller.ts`)**: `ThrottlerModule` bersama `@UseGuards(ThrottlerGuard)` dan `@Throttle({ default: { limit: 5, ttl: 60000 } })` membatasi endpoint `POST /auth/login` maksimal 5 kali per menit per klien untuk mencegah serangan *brute-force*.
-- **Validasi Input (`backend/src/main.ts` & file `*.dto.ts`)**: `ValidationPipe` dengan `whitelist: true` dan `forbidNonWhitelisted: true` menolak properti tak dikenal serta memastikan format data sesuai DTO.
+![Tabel Users Password Bcrypt](docs/screenshots/04-users-bcrypt-hash.png)
 
-### 3. Mitigasi Ancaman Keamanan (SQL Injection, XSS, CSRF)
-- **Mitigasi SQL Injection**: Aplikasi menggunakan **TypeORM** (`UsersService` dan `TasksService`) dengan *repository methods* yang mengeksekusi **parameterized queries** (prepared statements) secara otomatis ke PostgreSQL, bukan penggabungan string SQL manual. Selain itu, parameter ID divalidasi dengan `ParseUUIDPipe` sehingga input berbahaya tidak dapat mengubah struktur query SQL.
-- **Mitigasi XSS**: React secara bawaan melakukan *escaping* terhadap seluruh data teks yang dirender dalam JSX (aplikasi tidak menggunakan `dangerouslySetInnerHTML`), diperkuat dengan header `Content-Security-Policy` dan `X-Content-Type-Options: nosniff` dari Helmet.
-- **Mitigasi CSRF**: Autentikasi menggunakan JWT yang dikirim secara eksplisit melalui header `Authorization: Bearer <token>` (bukan *session cookie* yang otomatis dikirim oleh browser pada *cross-site request*), ditambah pembatasan `CORS` hanya untuk origin frontend yang diizinkan.
+### 2. Security Header (`helmet`) Aktif
+Response header dari backend menyertakan header keamanan dari `helmet` seperti `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, dan `Strict-Transport-Security`.
+
+![Security Headers Helmet](docs/screenshots/05-security-headers-helmet.png)
+
+### 3. Rate Limiting Aktif (`429 Too Many Requests`)
+Endpoint `POST /auth/login` dibatasi maksimal 5 percobaan dalam 60 detik. Percobaan ke-6 dan seterusnya ditolak dengan status `429 Too Many Requests`.
+
+![Rate Limiting 429](docs/screenshots/06-rate-limiting-429.png)
+
+---
+
+## Penjelasan Singkat Implementasi (JWT Auth, Keamanan Dasar & Mitigasi Ancaman)
+
+### 1. Penanganan JWT Authentication
+- **Registrasi, Hashing Password & Penerbitan Token (`backend/src/auth/auth.service.ts`)**:  
+  Pada proses registrasi, password pengguna tidak pernah disimpan dalam bentuk teks biasa (*plaintext*), melainkan di-hash terlebih dahulu menggunakan `bcrypt.hash()` dengan `10` *salt rounds*. Pada proses login, password yang dimasukkan dicocokkan dengan hash di database PostgreSQL menggunakan `bcrypt.compare()`. Jika valid, backend menerbitkan token JWT melalui `jwtService.signAsync()` berisi payload identitas pengguna (`sub`, `email`, `name`) dan mengembalikannya sebagai `accessToken`.
+- **Verifikasi Token & Proteksi Endpoint (`backend/src/auth/jwt.strategy.ts`, `backend/src/auth/jwt-auth.guard.ts`, `backend/src/tasks/tasks.controller.ts`)**:  
+  `JwtStrategy` membaca token dari header `Authorization: Bearer <token>`, memverifikasi *signature* menggunakan `JWT_SECRET`, serta memeriksa masa berlaku token. Seluruh route CRUD pada `TasksController` dan `GET /auth/profile` dilindungi dengan `@UseGuards(JwtAuthGuard)`, sehingga setiap request tanpa token maupun dengan token yang tidak valid otomatis ditolak dengan respons `401 Unauthorized`.
+- **Pengiriman Token di Frontend (`frontend/src/api/client.ts`)**:  
+  Setelah login berhasil, React menyimpan `accessToken` dan secara otomatis menyisipkan header `Authorization: Bearer <token>` pada setiap pemanggilan endpoint privat melalui fungsi wrapper `request()`.
+
+### 2. Penanganan Keamanan Dasar
+- **Security Headers dengan Helmet (`backend/src/main.ts`)**:  
+  Middleware `app.use(helmet())` dipasang secara global agar setiap respons HTTP menyertakan header keamanan penting seperti `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options`, dan `Strict-Transport-Security`.
+- **Rate Limiting pada Endpoint Login (`backend/src/app.module.ts` & `backend/src/auth/auth.controller.ts`)**:  
+  Konfigurasi `ThrottlerModule` digabungkan dengan decorator `@UseGuards(ThrottlerGuard)` dan `@Throttle({ default: { limit: 5, ttl: 60000 } })` pada `POST /auth/login`. Mekanisme ini membatasi maksimal 5 percobaan login per menit untuk mencegah serangan *brute-force*, dan mengembalikan status `429 Too Many Requests` apabila batas terlewati.
+- **Validasi Input & Pembatasan CORS (`backend/src/main.ts` & `*.dto.ts`)**:  
+  `ValidationPipe` global (`whitelist: true`, `forbidNonWhitelisted: true`) memvalidasi setiap payload request terhadap DTO dan membuang properti asing, sementara `enableCors()` membatasi akses hanya dari origin frontend yang diizinkan.
+
+### 3. Mitigasi Ancaman Keamanan (SQL Injection, XSS, dan CSRF)
+- **Mitigasi SQL Injection**:  
+  Seluruh interaksi database di `UsersService` dan `TasksService` menggunakan repository **TypeORM** yang secara otomatis menjalankan **parameterized queries** (*prepared statements*) ke PostgreSQL, tanpa pernah menggabungkan input pengguna secara langsung ke dalam string query SQL. Parameter `:id` juga divalidasi dengan `ParseUUIDPipe` sehingga input berbahaya langsung ditolak sebelum menyentuh database.
+- **Mitigasi XSS (Cross-Site Scripting)**:  
+  Pada sisi frontend, React secara bawaan melakukan *escaping* terhadap seluruh konten teks yang dirender di dalam JSX (aplikasi tidak menggunakan `dangerouslySetInnerHTML`), sehingga input seperti `<script>...</script>` hanya ditampilkan sebagai teks biasa dan tidak dieksekusi. Hal ini diperkuat di sisi backend oleh header `Content-Security-Policy` dan `X-Content-Type-Options: nosniff` dari Helmet.
+- **Mitigasi CSRF (Cross-Site Request Forgery)**:  
+  Autentikasi tidak bergantung pada *session cookie* yang dikirim otomatis oleh browser pada *cross-site request*, melainkan menggunakan JWT yang dikirim secara eksplisit melalui header `Authorization: Bearer <token>`, disertai kebijakan CORS yang hanya mengizinkan origin frontend resmi.
