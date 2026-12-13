@@ -251,7 +251,7 @@ h1, h2, h3, p {
 
 .main-grid {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 400px 1fr;
   gap: 20px;
   align-items: start;
 }
@@ -418,4 +418,116 @@ h1, h2, h3, p {
   color: var(--muted);
   border: 1px dashed var(--border);
   border-radius: 10px;
+}
+
+/* AI Assistant & Human-in-the-Loop Draft */
+.ai-box {
+  background: linear-gradient(180deg, #f5f3ff 0%, #eff6ff 100%);
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.ai-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f46e5;
+  background: #e0e7ff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.ai-box h3 {
+  font-size: 15px;
+  color: #1e1b4b;
+}
+
+.ai-hint {
+  font-size: 12.5px;
+  color: #475569;
+  margin-bottom: 10px;
+}
+
+.ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-form textarea {
+  padding: 10px 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-family: inherit;
+  background: #ffffff;
+  color: var(--text);
+  resize: vertical;
+}
+
+.ai-form textarea:focus {
+  outline: 2px solid #a5b4fc;
+  border-color: #4f46e5;
+}
+
+.btn-ai {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.btn-ai:hover:not(:disabled) {
+  background: #4338ca;
+}
+
+.ai-draft-banner {
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #1e3a8a;
+}
+
+.ai-draft-banner-title {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.ai-draft-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #334155;
+}
+
+.ai-draft-meta code {
+  background: #dbeafe;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
+.ai-draft-warning {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.ai-draft-warning ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }

@@ -28,3 +28,20 @@ export interface RegisterResponse {
   message: string;
   user: User;
 }
+
+export interface AiTaskDraft {
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+}
+
+export interface AiTaskDraftResponse {
+  draft: AiTaskDraft;
+  meta: {
+    normalized: boolean;
+    usedFallback: boolean;
+    fallbackReasons: string[];
+    model: string;
+  };
+}

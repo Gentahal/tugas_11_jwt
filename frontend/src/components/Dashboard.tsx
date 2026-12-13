@@ -1,6 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client';
-import { Task, TaskPriority, TaskStatus, User } from '../types';
+import {
+  AiTaskDraftResponse,
+  Task,
+  TaskPriority,
+  TaskStatus,
+  User,
+} from '../types';
 
 interface DashboardProps {
   user: User;
@@ -33,6 +39,14 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [submitting, setSubmitting] = useState(false);
 
+  // AI Draft Assistant state (Human-in-the-Loop)
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiDraftMeta, setAiDraftMeta] = useState<
+    AiTaskDraftResponse['meta'] | null
+  >(null);
+
   async function loadTasks() {
     setLoading(true);
     setError(null);
@@ -60,6 +74,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
     setDescription('');
     setStatus('todo');
     setPriority('medium');
+    setAiDraftMeta(null);
   }
 
   function startEdit(task: Task) {
@@ -68,7 +83,51 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
     setDescription(task.description);
     setStatus(task.status);
     setPriority(task.priority);
+    setAiDraftMeta(null);
+    setAiError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function handleGenerateAiDraft(e: FormEvent) {
+    e.preventDefault();
+    setAiError(null);
+    setError(null);
+
+    const trimmed = aiPrompt.trim();
+    if (trimmed.length < 5) {
+      setAiError('Masukkan catatan minimal 5 karakter agar AI dapat membuat draf.');
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const result = await api.generateTaskDraft(trimmed);
+      // Prinsip Human-in-the-Loop:
+      // Hasil AI HANYA mengisi form sebagai draf, TIDAK langsung disimpan ke database.
+      setEditingId(null);
+      setTitle(result.draft.title);
+      setDescription(result.draft.description);
+      setPriority(result.draft.priority);
+      setStatus(result.draft.status);
+      setAiDraftMeta(result.meta);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout();
+        return;
+      }
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghasilkan draf tugas dari layanan AI',
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function handleDiscardDraft() {
+    resetForm();
+    setAiError(null);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -93,6 +152,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
           priority,
         });
         setTasks((prev) => [created, ...prev]);
+        setAiPrompt('');
       }
       resetForm();
     } catch (err) {
@@ -153,8 +213,70 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
 
       <main className="main-grid">
         <section className="card">
+          {!editingId && (
+            <div className="ai-box">
+              <div className="ai-header">
+                <div>
+                  <span className="ai-badge">AI Assistant</span>
+                  <h3>Buat Draf Tugas dari Catatan Bebas</h3>
+                </div>
+              </div>
+              <p className="ai-hint">
+                Tulis catatan bebas, lalu AI akan menyusunnya menjadi draf form.
+                Data <strong>tidak</strong> disimpan otomatis sebelum Anda konfirmasi.
+              </p>
+
+              {aiError && <div className="alert alert-error">{aiError}</div>}
+
+              <form onSubmit={handleGenerateAiDraft} className="ai-form">
+                <textarea
+                  id="ai-prompt"
+                  rows={3}
+                  placeholder="Contoh: Besok sore harus kumpulkan laporan praktikum keamanan web lengkap dengan screenshot, sangat mendesak"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  disabled={aiLoading}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-ai"
+                  disabled={aiLoading}
+                >
+                  {aiLoading ? 'Menyusun draf dengan AI...' : 'Buat Draf dengan AI'}
+                </button>
+              </form>
+            </div>
+          )}
+
           <h2>{editingId ? 'Edit Tugas' : 'Tambah Tugas Baru'}</h2>
           {error && <div className="alert alert-error">{error}</div>}
+
+          {aiDraftMeta && !editingId && (
+            <div className="ai-draft-banner">
+              <div className="ai-draft-banner-title">
+                Draf dari AI (Belum Tersimpan di Database)
+              </div>
+              <p>
+                Periksa atau ubah judul, deskripsi, status, dan prioritas di bawah,
+                lalu klik <strong>Konfirmasi &amp; Simpan Tugas</strong> untuk
+                menyimpan secara sadar.
+              </p>
+              <div className="ai-draft-meta">
+                Model: <code>{aiDraftMeta.model}</code> • Normalisasi:{' '}
+                <strong>{aiDraftMeta.normalized ? 'Aktif' : 'Tidak'}</strong>
+              </div>
+              {aiDraftMeta.usedFallback && aiDraftMeta.fallbackReasons.length > 0 && (
+                <div className="ai-draft-warning">
+                  <strong>Normalisasi Fallback Diterapkan:</strong>
+                  <ul>
+                    {aiDraftMeta.fallbackReasons.map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="form">
             <div className="field">
@@ -218,7 +340,9 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                   ? 'Menyimpan...'
                   : editingId
                     ? 'Simpan Perubahan'
-                    : 'Tambah Tugas'}
+                    : aiDraftMeta
+                      ? 'Konfirmasi & Simpan Tugas'
+                      : 'Tambah Tugas'}
               </button>
               {editingId && (
                 <button
@@ -227,6 +351,15 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                   onClick={resetForm}
                 >
                   Batal
+                </button>
+              )}
+              {!editingId && aiDraftMeta && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleDiscardDraft}
+                >
+                  Buang Draf
                 </button>
               )}
             </div>

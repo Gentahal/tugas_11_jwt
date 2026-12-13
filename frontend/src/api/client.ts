@@ -1,4 +1,11 @@
-import { LoginResponse, RegisterResponse, Task, TaskPriority, TaskStatus } from '../types';
+import {
+  AiTaskDraftResponse,
+  LoginResponse,
+  RegisterResponse,
+  Task,
+  TaskPriority,
+  TaskStatus,
+} from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const TOKEN_KEY = 'taskvault_access_token';
@@ -134,6 +141,13 @@ export const api = {
   deleteTask(id: string) {
     return request<{ message: string }>(`/tasks/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  generateTaskDraft(prompt: string) {
+    return request<AiTaskDraftResponse>('/ai/draft-task', {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
     });
   },
 };

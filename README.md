@@ -1,7 +1,10 @@
-# TaskVault — Aplikasi CRUD dengan JWT Auth & Keamanan Dasar
+# TaskVault — Aplikasi CRUD dengan JWT Auth, Keamanan Dasar & Integrasi AI (Pekan 11 & Pekan 13)
 
-Tugas Perkuliahan **Pekan 11 — JWT Auth + Keamanan Dasar**.  
-Aplikasi web manajemen tugas sederhana (*CRUD Tasks*) yang dilengkapi autentikasi JWT, hashing password `bcrypt`, HTTP security headers (`helmet`), dan rate limiting pada endpoint login.
+Tugas Perkuliahan **Pekan 11 — JWT Auth + Keamanan Dasar** yang dilanjutkan pada **Pekan 13 — Integrasi Layanan Kecerdasan Buatan (AI) Berbasis API**.  
+Aplikasi web manajemen tugas (*CRUD Tasks*) yang dilengkapi autentikasi JWT, hashing password `bcrypt`, HTTP security headers (`helmet`), rate limiting, serta **Asisten AI Pembuat Draf Tugas** (`POST /ai/draft-task`) berbasis Groq API dengan validasi input DTO, normalisasi output + fallback, dan prinsip *human-in-the-loop*.
+
+- Rancangan Arsitektur & Trust Boundary Pekan 13: [docs/architecture-week13.md](docs/architecture-week13.md)
+- Laporan Lengkap Pekan 13 (OWASP LLM Top 10, Pengujian Kegagalan & Keputusan Desain): [docs/laporan-pekan13.md](docs/laporan-pekan13.md)
 
 ## Tech Stack
 
@@ -22,7 +25,8 @@ tugas-pekan11-jwt-crud/
 │       ├── app.module.ts     # TypeORM PostgreSQL & ThrottlerModule
 │       ├── auth/             # Register, Login (bcrypt + JWT), JwtStrategy, JwtAuthGuard
 │       ├── users/            # Entity & Service tabel users
-│       └── tasks/            # CRUD resource tasks (diproteksi JwtAuthGuard)
+│       ├── tasks/            # CRUD resource tasks (diproteksi JwtAuthGuard)
+│       └── ai/               # Endpoint POST /ai/draft-task (Groq API, DTO, Normalizer)
 ├── frontend/                 # UI React + Vite
 │   └── src/
 │       ├── api/client.ts     # Fetch client dengan header Authorization: Bearer <token>
@@ -45,6 +49,7 @@ tugas-pekan11-jwt-crud/
 | `POST` | `/tasks` | Privat (`Bearer Token`) | Membuat tugas baru |
 | `PATCH` | `/tasks/:id` | Privat (`Bearer Token`) | Memperbarui data/status tugas |
 | `DELETE` | `/tasks/:id` | Privat (`Bearer Token`) | Menghapus tugas |
+| `POST` | `/ai/draft-task` | Privat (`Bearer Token`, Rate Limit 10x/menit) | Mengubah catatan bebas menjadi draf tugas terstruktur via Groq AI (dengan normalisasi & fallback) |
 
 ---
 
